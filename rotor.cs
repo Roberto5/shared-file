@@ -1,0 +1,242 @@
+class Rotor {
+    private String name;
+    private List<RotorHandler> obj = new List<RotorHandler>();
+    public int a
+    {
+        get
+        {
+            return this.obj[this.main].a;
+        }
+    }
+    private float _v;
+    public float v
+    {
+        get { return _v; }
+        set
+        {
+            _v = value;
+            for (int i = 0; i < this.obj.Count; i++)
+                this.obj[i].v = value;
+        }
+    }
+    public static bool debugMode = false;
+    private int main = 0;
+    //                                                             ------------constructor----------------
+    public Rotor(String name, int min = -361, int max = 361)
+    {
+        this.name = name;
+        IMyMotorStator temp = (IMyMotorStator)MyGTS.GetBlockWithName(name);
+        if (temp == null)
+        {
+            List<IMyTerminalBlock> tempList = getBlocks(name);
+            if (tempList == null) throw new System.InvalidOperationException("'"+name + "' not found");
+            for (int i = 0; i < tempList.Count; i++)
+            {
+                IMyMotorStator r = tempList[i] as IMyMotorStator;
+                if (r.CustomData.Contains("main")) this.main = i;
+                this.obj.Add(new RotorHandler(r, min, max));
+            }
+            this.v = this.obj[this.main].v;
+        }
+        else
+        {
+            this.obj.Add(new RotorHandler(temp, min, max));
+            this.v = this.obj[0].v;
+        }
+        L.Print("'" + this.name + "' a='" + this.a + "'");
+        L.Print(min + " -> " + max);
+    }
+    //public float RPMtoRadS(float RPM) => (float)(RPM/60*2*Math.PI);
+    public void on(float v)
+    {
+        this.v = v;
+        for (int i = 0; i < this.obj.Count; i++)
+        {
+            this.obj[i].on(v);
+        }
+        L.Print(this.name + " at V=" + v + "RPM");
+    }
+    public void on()
+    {
+        this.on(this.v);
+    }
+    public void off()
+    {
+        for (int i = 0; i < this.obj.Count; i++)
+        {
+            this.obj[i].off();
+        }
+        L.Print("'" + this.name + "' off");
+    }
+    // angle 0-> 360
+    //**************************************************************go ***********************************
+    public bool go(int angle)
+    {
+        bool b = true;
+        for (int i = 0; i < this.obj.Count; i++)
+        {
+            b = this.obj[i].go(angle) && b;
+        }
+        L.Print(this.name + " go to " + angle);
+        return b;
+    }
+}
+//************************************************************* rotor handler *****************************************************
+class RotorHandler {
+    private IMyMotorStator obj;
+    public bool reverse = false;
+    public int a
+    {
+        get
+        {
+            int a = 0;
+            if (this.reverse) a = 360 - this.angle;
+            else a = this.angle;
+            a %= 360;
+            return a;
+        }
+    }
+    public int angle
+    {//true angle
+        get
+        {
+            int a= (int)Math.Round(this.obj.Angle * 180 / Math.PI);
+            a += this.shift;
+            while (a < 0)
+                a += 360;
+            while(a>=360)
+            {
+                a -= 360;
+            }
+            return a;
+        }
+    }
+    public float v = 0;
+    public readonly float max;
+    public readonly float min;
+    public int shift = 0;
+    //private Random rnd = new Random();
+    public RotorHandler(IMyMotorStator r, float min = -361, float max = 361)
+    {
+        this.obj = r;
+        this.reverse = r.CustomData.ToLower().Contains("rev");
+        filter f = new filter(r.CustomData);
+        f.Add("shift", @"(shift)(?:\s*)(-?\d+)");
+        List<String> res = f.Match("shift");
+        if (res.Count >= 2)
+        {
+            this.shift = int.Parse(res[2]);
+        }
+        if (this.reverse)
+        {
+            this.obj.SetValue<float>("UpperLimit", -min);
+            this.obj.SetValue<float>("LowerLimit", -max);
+            this.min = -max;
+            this.max = -min;
+        }
+        else
+        {
+            this.obj.SetValue<float>("UpperLimit", max);
+            this.obj.SetValue<float>("LowerLimit", min);
+            this.min = min;
+            this.max = max;
+        }
+        if (this.reverse) v = -r.TargetVelocityRPM;
+        else v = r.TargetVelocityRPM;
+    }
+    public void on()
+    {
+        this.on(this.obj.TargetVelocityRPM);
+    }
+    public void on(float v)
+    {
+        this.obj.Enabled = true;
+        if (this.reverse) this.obj.TargetVelocityRPM = -v;
+        else this.obj.TargetVelocityRPM = v;
+        this.v = v;
+    }
+    public void off()
+    {
+        this.obj.Enabled = false;
+    }
+    // angle 0-> 360
+    //**************************************************************go ***********************************
+    private float error(float a, float t)
+    {
+        while (a < 0)
+            a += 360;
+        while (a >= 360)
+            a -= 360;
+        while (t < 0)
+            t += 360;
+        while (t >= 360)
+            t -= 360;
+        float e, e2, a2 = a, t2 = t;
+        if (a2 > 180) a2 -= 360;
+        if (t2 > 180) t2 -= 360;
+        e2 = t2 - a2;
+        e = t - a;
+        return Math.Abs(e2) < Math.Abs(e) ? e2 : e; // min beetwin e2 e
+    }
+    public bool go(int angle)
+    {
+        //correct the target if rotor is reverse
+        if (this.reverse) angle = 360 - angle;
+        angle += this.shift;
+        //filtering
+        while (angle < 0)
+            angle += 360;
+        while (angle >= 360)
+            angle -= 360;
+        // calc error
+        float e = this.error(this.angle, angle);
+        if (this.min != -361)
+        { //limit is set
+            float e2 = this.error(this.angle, this.min);// muvement for go to limit
+            if (((e2 > e) && (e2 <= 0) && (e < 0)) || ((e2 > 0) && (e > 0) && (e2 < e)))
+            { // same direction of error!!!!
+                L.Print("same direction off min lim!! min "+this.min+" a "+this.angle);
+                e = -e;
+            }
+        }
+        if (this.max != 361)
+        { //limit is set
+            float e2 = this.error(this.angle, this.max);// muvement for go to limit
+            if (((e2 < 0) && (e < 0) && (e2 > e)) || ((e2 >= 0) && (e > 0) && (e2 < e)))
+            { // same direction of error!!!!
+                L.Print("same direction off min lim!! max " + this.max + " a " + this.angle);
+                e = -e;
+            }
+        }
+
+        float v = Math.Abs(this.v);
+        if (v > 2)
+        {
+            if ((e < 40) && (e > -40)) v = 2;
+        }
+        if (e > 0)
+        {
+            //this.obj.Enabled=false;
+            this.obj.SetValue<float>("LowerLimit", -361);
+            this.obj.SetValue<float>("UpperLimit", angle);
+            this.obj.TargetVelocityRPM = v;
+            this.obj.Enabled = true;
+        }
+        if (e < 0)
+        {
+            //this.obj.Enabled=false;
+            this.obj.SetValue<float>("UpperLimit", 361);
+            if (angle > 180) angle -= 360;
+            this.obj.SetValue<float>("LowerLimit", angle);
+            this.obj.Enabled = true;
+            this.obj.TargetVelocityRPM = -v;
+        }
+        if (e == 0)
+        {
+            this.off();
+            this.obj.SetValue<float>("UpperLimit", this.max);
+            this.obj.SetValue<float>("LowerLimit", this.min);
+        }
+        return e == 0;
+    }
+}
