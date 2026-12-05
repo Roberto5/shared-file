@@ -64,13 +64,18 @@ namespace IngameScript
                 if (temp == null)
                 {
                     pistonList = getBlocks(name);
+                    if ((pistonList == null) || (pistonList.Count == 0)) throw new System.InvalidOperationException("'" + name + "' not found");
+                    foreach (IMyTerminalBlock pistonEl in pistonList)
+                    {
+                        if (!(pistonEl is IMyPistonBase)) throw new System.InvalidOperationException("'" + pistonEl.CustomName + "' is not a piston");
+                    }
                 }
                 else
                 {
-                    pistonList = new List<IMyTerminalBlock>();
+                    if (temp is IMyPistonBase) pistonList = new List<IMyTerminalBlock>();
+                    else throw new System.InvalidOperationException("'" + name + "' is not a piston");
                     pistonList.Add(temp);
                 }
-                if (pistonList == null) throw new System.InvalidOperationException("'" + name + "' not found");
                 // set max min
                 // filter
                 if (max < 0) max = (pistonList[0] as IMyPistonBase).HighestPosition * pistonList.Count;
