@@ -23,7 +23,7 @@ namespace IngameScript
 {
     public partial class Program : MyGridProgram
     {
-        class Rotor
+        public class Rotor
         {
             private String name;
             private List<RotorHandler> obj = new List<RotorHandler>();
@@ -60,14 +60,20 @@ namespace IngameScript
                         this.obj[i].LockRotorAfterMovement = value;
                 }
             }
-            public Rotor(String name, int min = -361, int max = 361)
+            public Rotor(String name, int min = -361, int max = 361,bool acceptNull = false)
             {
                 this.name = name;
                 IMyMotorStator temp = (IMyMotorStator)MyGTS.GetBlockWithName(name);
                 if (temp == null)
                 {
                     List<IMyTerminalBlock> tempList = getBlocks(name);
-                    if (tempList == null) throw new System.InvalidOperationException("'" + name + "' not found");
+                    if (tempList == null) {
+                        if (!acceptNull) {
+                            throw new System.InvalidOperationException("'" + name + "' not found");
+                        } else {
+                            return;
+                        }
+                    }
                     for (int i = 0; i < tempList.Count; i++)
                     {
                         IMyMotorStator r = tempList[i] as IMyMotorStator;
@@ -86,6 +92,11 @@ namespace IngameScript
                     L.Print("'" + this.name + "' a='" + this.a + "'");
                     L.Print(min + " -> " + max);
                 }
+            }
+            public static Rotor createOrNull(String name, int min = -361, int max = 361)
+            {
+                Rotor rotor = new Rotor(name, min, max, acceptNull: true);
+                return rotor.obj.Count == 0 ? null : rotor;
             }
             //public float RPMtoRadS(float RPM) => (float)(RPM/60*2*Math.PI);
             public void on(float v)

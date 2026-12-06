@@ -23,7 +23,7 @@ namespace IngameScript
 {
     public partial class Program : MyGridProgram
     {
-        class Piston
+        public class Piston
         {  //************************************************* Piston class**********************************
             private List<PistonHandler> obj = new List<PistonHandler>();
             private float _v;
@@ -55,7 +55,7 @@ namespace IngameScript
             public static bool debug = false;
             //                                                             ------------constructor----------------
             // mode -> single, multi
-            public Piston(String name, float min = -1, float max = -1)
+            public Piston(String name, float min = -1, float max = -1, bool acceptNull = false)
             {
                 this.name = name;
                 // search block with name
@@ -64,7 +64,17 @@ namespace IngameScript
                 if (temp == null)
                 {
                     pistonList = getBlocks(name);
-                    if ((pistonList == null) || (pistonList.Count == 0)) throw new System.InvalidOperationException("'" + name + "' not found");
+                    if ((pistonList == null) || (pistonList.Count == 0))
+                    {
+                        if (!acceptNull)
+                        {
+                            throw new System.InvalidOperationException("'" + name + "' not found");
+                        }
+                        else
+                        {
+                            return;
+                        }
+                    }
                     foreach (IMyTerminalBlock pistonEl in pistonList)
                     {
                         if (!(pistonEl is IMyPistonBase)) throw new System.InvalidOperationException("'" + pistonEl.CustomName + "' is not a piston");
@@ -128,6 +138,11 @@ namespace IngameScript
                     L.Print("'" + this.name + "' x='" + this.x + "'");
                     L.Print("limit " + this.MinLimit + "->" + this.MaxLimit);
                 }
+            }
+            public static Piston CreateOrNull(string name, float min = -1, float max = -1)
+            {
+                Piston piston = new Piston(name, min, max, acceptNull: true);
+                return piston.obj.Count == 0 ? null : piston;
             }
             public void extend()
             {
@@ -222,10 +237,7 @@ namespace IngameScript
                 //turn off is useless because is already turned off in piston handler
                 return b;
             }
-            public List<PistonHandler> getPistonObj()
-            {
-                return this.obj;
-            }
+
         }
         //************************************************************************* PistonHandler**************************************************
         class PistonHandler
