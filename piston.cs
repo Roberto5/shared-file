@@ -52,6 +52,7 @@ namespace IngameScript
             private String name;
             //public float tollerance = 0;
             public bool OneByTime = true;
+            public static bool debug = false;
             //                                                             ------------constructor----------------
             // mode -> single, multi
             public Piston(String name, float min = -1, float max = -1)
@@ -98,7 +99,7 @@ namespace IngameScript
                         : ini.Get("Piston", "parallel").ToString().Trim();
                     if (!string.IsNullOrEmpty(parallelName))
                     {
-                        L.Print("parallel '" + parallelName + "'");
+                        if (Piston.debug) L.Print("parallel '" + parallelName + "'");
                         IMyPistonBase temp2 = (IMyPistonBase)MyGTS.GetBlockWithName(parallelName);
                         List<IMyTerminalBlock> parallelList;
                         if (temp2 == null) // search parallel group
@@ -122,8 +123,11 @@ namespace IngameScript
                     if (p.v != 0) this.v = p.v;
                     this.obj.Add(p);
                 }
-                L.Print("'" + this.name + "' x='" + this.x + "'");
-                L.Print("limit " + this.MinLimit + "->" + this.MaxLimit);
+                if (Piston.debug)
+                {
+                    L.Print("'" + this.name + "' x='" + this.x + "'");
+                    L.Print("limit " + this.MinLimit + "->" + this.MaxLimit);
+                }
             }
             public void extend()
             {
@@ -172,7 +176,7 @@ namespace IngameScript
                     for (int j = 0; j < this.obj[i].PistonParallel.Count; j++)
                         this.obj[i].PistonParallel[j].on(V);
                 }
-                L.Print("Piston " + this.name + " on at V " + v);
+                if (Piston.debug) L.Print("Piston " + this.name + " on at V " + v);
             }
             //*********************************************************overload of on()
             public void on()
@@ -188,12 +192,12 @@ namespace IngameScript
                     for (int j = 0; j < this.obj[i].PistonParallel.Count; j++)
                         this.obj[i].PistonParallel[j].off();
                 }
-                L.Print("Piston " + this.name + " off");
+                if (Piston.debug) L.Print("Piston " + this.name + " off");
             }
             //********************************************************* go ( position terget) ****************************************
             public bool go(float x)
             {
-                L.Print("go at " + x + " position");
+                if (Piston.debug) L.Print("go at " + x + " position");
                 bool b = true;
                 for (int i = 0; i < this.obj.Count; i++)
                 {
