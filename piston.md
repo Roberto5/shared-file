@@ -43,7 +43,7 @@ il cast a `IMyPistonBase`.
 | --- | --- |
 | `x` | Posizione aggregata: somma le posizioni dei pistoni principali. Ogni posizione è arrotondata a un decimo di metro. I pistoni paralleli non contribuiscono alla somma. |
 | `v` | Velocità logica firmata memorizzata dal wrapper. Assegnarla aggiorna il valore memorizzato negli handler principali; per avviare il movimento chiamare `on()`, `extend()` o `retract()`. |
-| `MinLimit`, `MaxLimit` | Limiti aggregati memorizzati dal wrapper. Non sono letture aggiornate dei limiti dei singoli blocchi. |
+| `MinLimit`, `MaxLimit` | Limiti aggregati memorizzati dal wrapper, corretti in base agli override individuali dei pistoni principali. Non sono letture aggiornate dei limiti dei blocchi. |
 | `OneByTime` | Se `true` (predefinito), `on()` muove un pistone principale alla volta. Se `false`, muove contemporaneamente tutti quelli che possono procedere nella direzione richiesta. |
 
 ## Metodi
@@ -113,6 +113,29 @@ parallel=Nome pistone o nome gruppo
 Il nome viene cercato prima come singolo blocco e poi come gruppo. I pistoni
 paralleli ricevono la stessa velocità e lo stesso target del principale. La
 posizione aggregata `x` considera soltanto i pistoni principali.
+
+## Limiti individuali nei Custom Data
+
+I limiti di un singolo pistone possono essere impostati nella sua sezione
+`[Piston]`:
+
+```ini
+[Piston]
+min=2.5
+max=8
+```
+
+I valori sono in metri e sovrascrivono, per quel pistone, i limiti ricevuti dal
+costruttore o calcolati per il gruppo. Le chiavi sono indipendenti: se una è
+omessa, per quel limite resta in uso il valore ereditato. La stessa
+configurazione vale per i pistoni paralleli, leggendo i Custom Data del singolo
+blocco.
+
+`max` non può superare `HighestPosition`: un valore più alto viene limitato al
+massimo fisico e segnalato nel log. Valori non numerici o un `min` fuori dai
+limiti fisici vengono segnalati e ignorati; un `max` inferiore al minimo
+fisico viene invece ignorato. Se `min` risulta maggiore di `max`, vengono
+usati i limiti ereditati.
 
 ## Inversione
 

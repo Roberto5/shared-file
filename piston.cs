@@ -103,7 +103,7 @@ namespace IngameScript
                     }
                     MyIni ini = getINI(pistonEl);
                     bool reverse = ini != null && ini.Get("Piston", "reverse").ToBoolean(false);
-                    PistonHandler p = new PistonHandler(pistonEl as IMyPistonBase, min, M, reverse);
+                    PistonHandler p = new PistonHandler(pistonEl as IMyPistonBase, min, M, reverse, ini);
                     string parallelName = ini == null
                         ? ""
                         : ini.Get("Piston", "parallel").ToString().Trim();
@@ -127,10 +127,13 @@ namespace IngameScript
                             MyIni parallelIni = getINI(parallel);
                             bool parallelReverse = parallelIni != null
                                 && parallelIni.Get("Piston", "reverse").ToBoolean(false);
-                            p.PistonParallel.Add(new PistonHandler(parallel as IMyPistonBase, min, M, parallelReverse));
+                            p.PistonParallel.Add(
+                                new PistonHandler(parallel as IMyPistonBase, min, M, parallelReverse, parallelIni));
                         }
                     }
                     if (p.v != 0) this.v = p.v;
+                    this.MinLimit += p.min - min;
+                    this.MaxLimit += p.max - M;
                     this.obj.Add(p);
                 }
                 if (Piston.debug)
@@ -257,10 +260,83 @@ namespace IngameScript
             public List<PistonHandler> PistonParallel = new List<PistonHandler>();
             public readonly float max;
             public readonly float min;
-            public PistonHandler(IMyPistonBase p, float min = -1, float max = -1, bool reverse = false)
+            public PistonHandler(
+                IMyPistonBase p,
+                float min = -1,
+                float max = -1,
+                bool reverse = false,
+                MyIni ini = null)
             {
                 this.obj = p;
                 this.reverse = reverse;
+                float inheritedMin = min;
+                float inheritedMax = max;
+                float configuredMin = min;
+                float configuredMax = max;
+                bool hasCustomMin = false;
+                bool hasCustomMax = false;
+
+                if (ini != null && ini.ContainsKey("Piston", "min"))
+                {
+                    string value = ini.Get("Piston", "min").ToString().Trim();
+                    configuredMin = ini.Get("Piston", "min").ToSingle(float.NaN);
+                    if (!float.IsNaN(configuredMin)
+                        && !float.IsInfinity(configuredMin))
+                    {
+                        hasCustomMin = true;
+                    }
+                    else
+                    {
+                        L.Error("Invalid Piston min on '" + p.CustomName + "': " + value);
+                        configuredMin = inheritedMin;
+                    }
+                }
+
+                if (ini != null && ini.ContainsKey("Piston", "max"))
+                {
+                    string value = ini.Get("Piston", "max").ToString().Trim();
+                    configuredMax = ini.Get("Piston", "max").ToSingle(float.NaN);
+                    if (!float.IsNaN(configuredMax)
+                        && !float.IsInfinity(configuredMax))
+                    {
+                        hasCustomMax = true;
+                    }
+                    else
+                    {
+                        L.Error("Invalid Piston max on '" + p.CustomName + "': " + value);
+                        configuredMax = inheritedMax;
+                    }
+                }
+
+                if (hasCustomMin
+                    && (configuredMin < p.LowestPosition || configuredMin > p.HighestPosition))
+                {
+                    L.Error("Piston min is outside the physical limits on '" + p.CustomName + "'.");
+                    configuredMin = inheritedMin;
+                    hasCustomMin = false;
+                }
+                if (hasCustomMax && configuredMax < p.LowestPosition)
+                {
+                    L.Error("Piston max is below the physical minimum on '" + p.CustomName + "'.");
+                    configuredMax = inheritedMax;
+                    hasCustomMax = false;
+                }
+                if (hasCustomMax && configuredMax > p.HighestPosition)
+                {
+                    L.Error("Piston max exceeds the physical limit on '" + p.CustomName
+                        + "' and will be clamped.");
+                }
+
+                if ((hasCustomMin || hasCustomMax) && configuredMin > configuredMax)
+                {
+                    L.Error("Piston min is greater than max on '" + p.CustomName
+                        + "'; using inherited limits.");
+                    configuredMin = inheritedMin;
+                    configuredMax = inheritedMax;
+                }
+
+                min = configuredMin;
+                max = configuredMax;
                 // filter max and min
                 if (max < 0) max = p.HighestPosition;
                 if (min < 0) min = p.LowestPosition;
