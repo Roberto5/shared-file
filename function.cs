@@ -7,6 +7,40 @@ namespace IngameScript
 {
     public partial class Program
     {
+        /*
+         * MyIni: parser del contenuto CustomData di un blocco terminale.
+         *
+         * Sintassi base:
+         * [Sezione]
+         * chiave=valore
+         *
+         * Le chiavi sono lette con ini.Get(sezione, chiave). Il valore restituito puo
+         * essere convertito con metodi come ToString(), ToBoolean(false),
+         * ToInt32(default), ToInt64(default), ToSingle(default) e ToDouble(default).
+         * Specificare sempre un valore predefinito per evitare comportamenti imprevisti
+         * quando la chiave o il valore non sono presenti.
+         *
+         * Usare TryParse(CustomData, out parseResult) prima di accedere ai dati:
+         * un CustomData vuoto o non valido viene rifiutato. getINI(...) incapsula
+         * parsing, segnalazione dell'errore e restituzione di null in caso di errore.
+         *
+         * Le sezioni e le chiavi sono accessibili senza distinguere maiuscole/minuscole;
+         * GetSections() restituisce le sezioni presenti e ContainsSection()/ContainsKey()
+         * consentono verifiche esplicite prima della lettura.
+         *
+         * Esempio:
+         * [Piston]
+         * reverse=true
+         * parallel=Pistone sincronizzato
+         *
+         * bool reverse = ini.Get("Piston", "reverse").ToBoolean(false);
+         * string parallel = ini.Get("Piston", "parallel").ToString().Trim();
+         */
+        /**
+            * Retrieves the MyIni object from the CustomData of a terminal block.
+            * @param block The terminal block to retrieve the MyIni object from.
+            * @return The MyIni object parsed from the CustomData, or null if parsing fails.
+            */
         static MyIni getINI(IMyTerminalBlock block)
         {
             MyIni ini = new MyIni();
