@@ -36,6 +36,7 @@ I Custom Data di ciascun rotore usano il formato INI seguente:
 reverse=false
 shift=0
 main=false
+LockRotorAfterMovement=true
 ```
 
 Tutte le chiavi sono facoltative:
@@ -45,6 +46,7 @@ Tutte le chiavi sono facoltative:
 | `reverse` | Booleano | Inverte il verso logico del rotore e il segno della velocità fisica. Predefinito: `false`. |
 | `shift` | Intero | Correzione angolare in gradi, applicata alla lettura e al target. Predefinito: `0`. |
 | `main` | Booleano | Se `true`, seleziona questo rotore come principale del gruppo; la proprietà `a` legge l'angolo da questo rotore. Ha effetto solo quando `name` identifica un gruppo. |
+| `LockRotorAfterMovement` | Booleano | Se `true`, blocca il rotore con `RotorLock` quando viene disabilitato dopo il movimento. Predefinito: `false`. |
 
 Se più rotori del gruppo hanno `main=true`, viene scelto l'ultimo nell'ordine
 restituito dal gruppo. Se nessuno è marcato, viene usato il primo. Il Custom
@@ -59,6 +61,7 @@ testuale libero non viene più interpretato.
 | --- | --- |
 | `a` | Angolo logico, in gradi, del rotore principale, normalizzato nell'intervallo `0`–`359`. Tiene conto di `reverse` e `shift`. |
 | `v` | Velocità logica firmata in RPM. Assegnarla aggiorna la velocità memorizzata da tutti gli handler, ma non avvia da sola i rotori. |
+| `LockRotorAfterMovement` | Se letto, restituisce l'impostazione del rotore principale; se assegnato, imposta il valore su tutti i rotori gestiti. Predefinito: `false`, salvo override nei Custom Data. |
 | `debugMode` | Campo statico disponibile per la modalità debug. |
 
 ## Metodi
@@ -66,25 +69,46 @@ testuale libero non viene più interpretato.
 ### `on(float velocity)` e `on()`
 
 Abilitano tutti i rotori e impostano la velocità. Il segno indica la direzione;
-`reverse=true` inverte il segno usato sul blocco. `on()` riutilizza il valore
-corrente di `v`. La velocità viene espressa in RPM.
+`reverse=true` inverte il segno usato sul blocco. Se un rotore è bloccato,
+`on()` lo sblocca prima di applicare la velocità. `on()` senza argomenti
+riutilizza il valore corrente di `v`. La velocità viene espressa in RPM.
 
 ### `off()`
 
-Disabilita tutti i rotori. Non azzera la velocità memorizzata in `v`.
+Disabilita tutti i rotori senza modificare la velocità memorizzata. Se
+`LockRotorAfterMovement` è attivo, blocca anche il rotore con `RotorLock`.
+
+### Blocco dopo il movimento
+
+È possibile impostare l'opzione dopo la creazione dell'oggetto:
+
+```csharp
+Rotor antenna = new Rotor("Antenna");
+antenna.LockRotorAfterMovement = true;
+```
+
+In alternativa, impostare `LockRotorAfterMovement=true` nei Custom Data di
+ciascun rotore. Questa configurazione viene letta individualmente: nei gruppi
+può quindi variare tra i blocchi. Assegnare la proprietà `Rotor` dopo la
+costruzione applica invece lo stesso valore a tutti i rotori gestiti; il getter
+restituisce il valore del rotore principale (o del primo, se non specificato).
+Quando l'opzione è attiva, `off()` blocca il rotore e `on()` lo sblocca prima di
+avviare un nuovo movimento.
 
 ### `go(int angle)`
 
 Richiede a tutti i rotori di raggiungere `angle`, espresso in gradi. Il target
 viene corretto per `reverse` e `shift` e normalizzato in un giro completo. Il
-metodo sceglie la direzione in base al percorso angolare più breve, tenendo
-conto dei limiti configurati.
+metodo calcola la direzione tenendo conto dell'errore angolare e dei limiti
+configurati, quindi chiama `RotateToAngle` con `CW` o `CCW` esplicito; non usa
+`AUTO`. Prima del comando abilita il rotore, lo sblocca se necessario e applica
+la velocità scelta. Se la velocità supera 2 RPM, viene ridotta a 2 RPM quando
+l'errore angolare è inferiore a 40 gradi.
 
 `go()` non attende il completamento: chiamarlo periodicamente, per esempio da
 `Main`, finché restituisce `true`. Il risultato è `true` solo quando tutti i
-rotori hanno raggiunto il target. Durante il movimento i limiti del blocco
-vengono adattati al target; quando questo è raggiunto, vengono ripristinati ai
-limiti impostati alla costruzione.
+rotori hanno raggiunto il target. Quando il target è raggiunto, il rotore viene
+disabilitato e i limiti vengono ripristinati a quelli impostati alla costruzione.
 
 ```csharp
 if (antenna.go(90))

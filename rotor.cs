@@ -60,6 +60,18 @@ namespace IngameScript
             public static bool debugMode = false;
             private int main = 0;
             //                                                             ------------constructor----------------
+            public bool LockRotorAfterMovement
+            {
+                get
+                {
+                    return this.obj[this.main].LockRotorAfterMovement;
+                }
+                set
+                {
+                    for (int i = 0; i < this.obj.Count; i++)
+                        this.obj[i].LockRotorAfterMovement = value;
+                }
+            }
             public Rotor(String name, int min = -361, int max = 361)
             {
                 this.name = name;
@@ -155,6 +167,14 @@ namespace IngameScript
             public readonly float max;
             public readonly float min;
             public int shift = 0;
+            public bool locked
+            {
+                get
+                {
+                    return this.obj.RotorLock;
+                }
+            }
+            public bool LockRotorAfterMovement = false;
             //private Random rnd = new Random();
             public RotorHandler(IMyMotorStator r, float min = -361, float max = 361, MyIni ini = null)
             {
@@ -163,6 +183,7 @@ namespace IngameScript
                 if (ini != null)
                 {
                     string shiftText = ini.Get("Rotor", "shift").ToString().Trim();
+                    this.LockRotorAfterMovement = ini.Get("Rotor", "LockRotorAfterMovement").ToBoolean(false);
                     if (!string.IsNullOrEmpty(shiftText) && !int.TryParse(shiftText, out this.shift))
                     {
                         L.Error("Invalid Rotor shift on '" + r.CustomName + "': " + shiftText);
@@ -192,6 +213,7 @@ namespace IngameScript
             public void on(float v)
             {
                 this.obj.Enabled = true;
+                if (this.locked) this.obj.RotorLock = false;
                 if (this.reverse) this.obj.TargetVelocityRPM = -v;
                 else this.obj.TargetVelocityRPM = v;
                 this.v = v;
@@ -199,6 +221,11 @@ namespace IngameScript
             public void off()
             {
                 this.obj.Enabled = false;
+                if (this.LockRotorAfterMovement) this.obj.RotorLock = true;
+            }
+            //inutile?
+            public void rotorLock() {
+                this.obj.RotorLock = true;
             }
             // angle 0-> 360
             //**************************************************************go ***********************************
@@ -257,30 +284,24 @@ namespace IngameScript
                 }
 
                 float v = Math.Abs(this.v);
-                if (v > 2)
+                if (v > 2)// if angle is small reduce speed
                 {
                     if ((e < 40) && (e > -40)) v = 2;
                 }
                 if (e > 0)
                 {
-                    //this.obj.Enabled=false;
-                    this.obj.LowerLimitDeg = -361;
-                    this.obj.UpperLimitDeg = angle;
-                    this.obj.TargetVelocityRPM = v;
-                    this.obj.Enabled = true;
+                    this.on(v);
+                    this.obj.RotateToAngle(MyRotationDirection.CW, angle, v);
                 }
                 if (e < 0)
                 {
-                    //this.obj.Enabled=false;
-                    this.obj.UpperLimitDeg = 361;
                     if (angle > 180) angle -= 360;
-                    this.obj.LowerLimitDeg = angle;
-                    this.obj.Enabled = true;
-                    this.obj.TargetVelocityRPM = -v;
+                    this.on(v);
+                    this.obj.RotateToAngle(MyRotationDirection.CCW, angle, v);
                 }
                 if (e == 0)
                 {
-                    this.off();
+                    this.off(); 
                     this.obj.UpperLimitDeg = this.max;
                     this.obj.LowerLimitDeg = this.min;
                 }
