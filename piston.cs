@@ -38,7 +38,6 @@ namespace IngameScript
         class Piston
         {  //************************************************* Piston class**********************************
             private List<PistonHandler> obj = new List<PistonHandler>();
-            static public bool debugMode = false;
             private float _v;
             public float v
             {
@@ -137,11 +136,6 @@ namespace IngameScript
                 }
                 L.Print("'" + this.name + "' x='" + this.x + "'");
                 L.Print("limit " + this.MinLimit + "->" + this.MaxLimit);
-            }
-            static void debug(String t)
-            {
-                if (Piston.debugMode)
-                    mEcho(t);
             }
             public void extend()
             {
@@ -271,7 +265,7 @@ namespace IngameScript
                 this.obj.MinLimit = min;
                 this.min = min;
                 this.max = max;
-                if (this.reverse) v = -p.Velocity;
+                if (this.reverse) this.v = -p.Velocity;
                 else v = p.Velocity;
             }
             public void extend()
