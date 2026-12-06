@@ -93,7 +93,7 @@ namespace IngameScript
                     L.Print(min + " -> " + max);
                 }
             }
-            public static Rotor createOrNull(String name, int min = -361, int max = 361)
+            public static Rotor CreateOrNull(String name, int min = -361, int max = 361)
             {
                 Rotor rotor = new Rotor(name, min, max, acceptNull: true);
                 return rotor.obj.Count == 0 ? null : rotor;
