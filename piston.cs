@@ -23,6 +23,18 @@ namespace IngameScript
 {
     public partial class Program : MyGridProgram
     {
+        static MyIni GetPistonIni(IMyTerminalBlock block)
+        {
+            MyIni ini = new MyIni();
+            MyIniParseResult parseResult;
+            if (!ini.TryParse(block.CustomData, out parseResult))
+            {
+                L.Error("Invalid CustomData on '" + block.CustomName + "': " + parseResult.ToString());
+                return null;
+            }
+            return ini;
+        }
+
         class Piston
         {  //************************************************* Piston class**********************************
             private List<PistonHandler> obj = new List<PistonHandler>();
@@ -91,34 +103,33 @@ namespace IngameScript
                         M = (pistonEl as IMyPistonBase).HighestPosition;
                         max -= (pistonEl as IMyPistonBase).HighestPosition;
                     }
-                    PistonHandler p = new PistonHandler(pistonEl as IMyPistonBase, min, M);
-                    //read custom data
-                    // find parallel command
-                    filter f = new filter(pistonEl.CustomData);
-                    f.Add("parallel", @"(parallel)(?:\s)(.+)");
-                    List<String> res = f.Match("parallel");
-                    if (res.Count > 2)
+                    MyIni ini = GetPistonIni(pistonEl);
+                    bool reverse = ini != null && ini.Get("Piston", "reverse").ToBoolean(false);
+                    PistonHandler p = new PistonHandler(pistonEl as IMyPistonBase, min, M, reverse);
+                    string parallelName = ini == null
+                        ? ""
+                        : ini.Get("Piston", "parallel").ToString().Trim();
+                    if (!string.IsNullOrEmpty(parallelName))
                     {
-                        if (res[2] != "")
+                        L.Print("parallel '" + parallelName + "'");
+                        IMyPistonBase temp2 = (IMyPistonBase)MyGTS.GetBlockWithName(parallelName);
+                        List<IMyTerminalBlock> parallelList;
+                        if (temp2 == null) // search parallel group
                         {
-                            L.Print("res[2] '" + res[2] + "'");
-                            IMyPistonBase temp2 = (IMyPistonBase)MyGTS.GetBlockWithName(res[2]);
-                            List<IMyTerminalBlock> parallelList;
-                            if (temp2 == null) // search parallel group
-                            {
-                                parallelList = getBlocks(res[2]);
-                            }
-                            else
-                            {
-                                parallelList = new List<IMyTerminalBlock>();
-                                parallelList.Add(temp2);
-                            }
-                            if (parallelList == null) L.Error(res[2] + " not found");
-                            else foreach (IMyTerminalBlock parallel in parallelList)
-                            {
-                                p.PistonParallel.Add(new PistonHandler(parallel as IMyPistonBase, min, M));
-                            }
-
+                            parallelList = getBlocks(parallelName);
+                        }
+                        else
+                        {
+                            parallelList = new List<IMyTerminalBlock>();
+                            parallelList.Add(temp2);
+                        }
+                        if (parallelList == null) L.Error(parallelName + " not found");
+                        else foreach (IMyTerminalBlock parallel in parallelList)
+                        {
+                            MyIni parallelIni = GetPistonIni(parallel);
+                            bool parallelReverse = parallelIni != null
+                                && parallelIni.Get("Piston", "reverse").ToBoolean(false);
+                            p.PistonParallel.Add(new PistonHandler(parallel as IMyPistonBase, min, M, parallelReverse));
                         }
                     }
                     if (p.v != 0) this.v = p.v;
@@ -248,10 +259,10 @@ namespace IngameScript
             public List<PistonHandler> PistonParallel = new List<PistonHandler>();
             public readonly float max;
             public readonly float min;
-            public PistonHandler(IMyPistonBase p, float min = -1, float max = -1)
+            public PistonHandler(IMyPistonBase p, float min = -1, float max = -1, bool reverse = false)
             {
                 this.obj = p;
-                this.reverse = p.CustomData.ToLower().Contains("rev");
+                this.reverse = reverse;
                 // filter max and min
                 if (max < 0) max = p.HighestPosition;
                 if (min < 0) min = p.LowestPosition;
@@ -288,28 +299,24 @@ namespace IngameScript
             {
                 this.obj.Enabled = false;
             }
+            /**
+                * Move the piston to the specified position.
+                * @param x The target position for the piston.
+                * @return True if the piston has reached the target position, false otherwise.
+                */
             public bool go(float x)
             {
-                //filter input
+                //filter input x must be in range min max
                 if (x < this.min) x = this.min;
                 if (x > this.max) x = this.max;
-                // is reverse Piston?
-                if (this.reverse) x = this.max - x;
-                if (x > this.x)
+                if (x == this.x) this.obj.Enabled = false;
+                else
                 {
-                    this.obj.MaxLimit = x;
-                    this.obj.MinLimit = this.min;
+                    // is reverse Piston?
+                    if (this.reverse) x = this.max - x;
                     this.obj.Enabled = true;
-                    this.obj.Velocity = Math.Abs(this.v);
+                    this.obj.MoveToPosition(x, Math.Abs(this.v));
                 }
-                if (x < this.x)
-                {
-                    this.obj.MinLimit = x;
-                    this.obj.MaxLimit = this.max;
-                    this.obj.Enabled = true;
-                    this.obj.Velocity = -Math.Abs(this.v);
-                }
-                if (x == this.x) this.off();
                 return (x == this.x);
             }
         }
