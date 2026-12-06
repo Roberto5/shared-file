@@ -23,18 +23,6 @@ namespace IngameScript
 {
     public partial class Program : MyGridProgram
     {
-        static MyIni GetPistonIni(IMyTerminalBlock block)
-        {
-            MyIni ini = new MyIni();
-            MyIniParseResult parseResult;
-            if (!ini.TryParse(block.CustomData, out parseResult))
-            {
-                L.Error("Invalid CustomData on '" + block.CustomName + "': " + parseResult.ToString());
-                return null;
-            }
-            return ini;
-        }
-
         class Piston
         {  //************************************************* Piston class**********************************
             private List<PistonHandler> obj = new List<PistonHandler>();
@@ -102,7 +90,7 @@ namespace IngameScript
                         M = (pistonEl as IMyPistonBase).HighestPosition;
                         max -= (pistonEl as IMyPistonBase).HighestPosition;
                     }
-                    MyIni ini = GetPistonIni(pistonEl);
+                    MyIni ini = getINI(pistonEl);
                     bool reverse = ini != null && ini.Get("Piston", "reverse").ToBoolean(false);
                     PistonHandler p = new PistonHandler(pistonEl as IMyPistonBase, min, M, reverse);
                     string parallelName = ini == null
@@ -125,7 +113,7 @@ namespace IngameScript
                         if (parallelList == null) L.Error(parallelName + " not found");
                         else foreach (IMyTerminalBlock parallel in parallelList)
                         {
-                            MyIni parallelIni = GetPistonIni(parallel);
+                            MyIni parallelIni = getINI(parallel);
                             bool parallelReverse = parallelIni != null
                                 && parallelIni.Get("Piston", "reverse").ToBoolean(false);
                             p.PistonParallel.Add(new PistonHandler(parallel as IMyPistonBase, min, M, parallelReverse));

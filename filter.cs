@@ -24,6 +24,7 @@ namespace IngameScript
     public partial class Program : MyGridProgram
     {
         //************************************filter argument ********************
+        // con MyINI ha ancora senso questa classe?
         class filter
         {
             public bool debugMode = false;

@@ -1,11 +1,24 @@
 // <mdk sortorder="99" />
 using Sandbox.ModAPI.Ingame;
 using System.Collections.Generic;
+using VRage.Game.ModAPI.Ingame.Utilities;
 
 namespace IngameScript
 {
     public partial class Program
-    {   
+    {
+        static MyIni getINI(IMyTerminalBlock block)
+        {
+            MyIni ini = new MyIni();
+            MyIniParseResult parseResult;
+            if (!ini.TryParse(block.CustomData, out parseResult))
+            {
+                L.Error("Invalid CustomData on '" + block.CustomName + "': " + parseResult.ToString());
+                return null;
+            }
+            return ini;
+        }
+
         /**
             * Retrieves a list of terminal blocks that belong to a specified block group.
             * @param name The name of the block group to retrieve blocks from.

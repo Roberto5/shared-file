@@ -23,18 +23,6 @@ namespace IngameScript
 {
     public partial class Program : MyGridProgram
     {
-        static MyIni GetRotorIni(IMyTerminalBlock block)
-        {
-            MyIni ini = new MyIni();
-            MyIniParseResult parseResult;
-            if (!ini.TryParse(block.CustomData, out parseResult))
-            {
-                L.Error("Invalid CustomData on '" + block.CustomName + "': " + parseResult.ToString());
-                return null;
-            }
-            return ini;
-        }
-
         class Rotor
         {
             private String name;
@@ -83,7 +71,7 @@ namespace IngameScript
                     for (int i = 0; i < tempList.Count; i++)
                     {
                         IMyMotorStator r = tempList[i] as IMyMotorStator;
-                        MyIni ini = GetRotorIni(r);
+                        MyIni ini = getINI(r);
                         if (ini != null && ini.Get("Rotor", "main").ToBoolean(false)) this.main = i;
                         this.obj.Add(new RotorHandler(r, min, max, ini));
                     }
@@ -91,11 +79,13 @@ namespace IngameScript
                 }
                 else
                 {
-                    this.obj.Add(new RotorHandler(temp, min, max, GetRotorIni(temp)));
+                    this.obj.Add(new RotorHandler(temp, min, max, getINI(temp)));
                     this.v = this.obj[0].v;
                 }
-                L.Print("'" + this.name + "' a='" + this.a + "'");
-                L.Print(min + " -> " + max);
+                if (Rotor.debugMode) {
+                    L.Print("'" + this.name + "' a='" + this.a + "'");
+                    L.Print(min + " -> " + max);
+                }
             }
             //public float RPMtoRadS(float RPM) => (float)(RPM/60*2*Math.PI);
             public void on(float v)
@@ -105,7 +95,7 @@ namespace IngameScript
                 {
                     this.obj[i].on(v);
                 }
-                L.Print(this.name + " at V=" + v + "RPM");
+                if (Rotor.debugMode) L.Print(this.name + " at V=" + v + "RPM");
             }
             public void on()
             {
@@ -117,7 +107,7 @@ namespace IngameScript
                 {
                     this.obj[i].off();
                 }
-                L.Print("'" + this.name + "' off");
+                if (Rotor.debugMode) L.Print("'" + this.name + "' off");
             }
             // angle 0-> 360
             //**************************************************************go ***********************************
@@ -128,7 +118,7 @@ namespace IngameScript
                 {
                     b = this.obj[i].go(angle) && b;
                 }
-                L.Print(this.name + " go to " + angle);
+                if (Rotor.debugMode) L.Print(this.name + " go to " + angle);
                 return b;
             }
         }
@@ -269,7 +259,7 @@ namespace IngameScript
                     float e2 = this.error(this.angle, this.min);// muvement for go to limit
                     if (((e2 > e) && (e2 <= 0) && (e < 0)) || ((e2 > 0) && (e > 0) && (e2 < e)))
                     { // same direction of error!!!!
-                        L.Print("same direction off min lim!! min " + this.min + " a " + this.angle);
+                        L.Error("same direction off min lim!! min " + this.min + " a " + this.angle);
                         e = -e;
                     }
                 }
@@ -278,7 +268,7 @@ namespace IngameScript
                     float e2 = this.error(this.angle, this.max);// muvement for go to limit
                     if (((e2 < 0) && (e < 0) && (e2 > e)) || ((e2 >= 0) && (e > 0) && (e2 < e)))
                     { // same direction of error!!!!
-                        L.Print("same direction off min lim!! max " + this.max + " a " + this.angle);
+                        L.Error("same direction off min lim!! max " + this.max + " a " + this.angle);
                         e = -e;
                     }
                 }
