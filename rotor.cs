@@ -23,6 +23,18 @@ namespace IngameScript
 {
     public partial class Program : MyGridProgram
     {
+        static MyIni GetRotorIni(IMyTerminalBlock block)
+        {
+            MyIni ini = new MyIni();
+            MyIniParseResult parseResult;
+            if (!ini.TryParse(block.CustomData, out parseResult))
+            {
+                L.Error("Invalid CustomData on '" + block.CustomName + "': " + parseResult.ToString());
+                return null;
+            }
+            return ini;
+        }
+
         class Rotor
         {
             private String name;
@@ -59,14 +71,15 @@ namespace IngameScript
                     for (int i = 0; i < tempList.Count; i++)
                     {
                         IMyMotorStator r = tempList[i] as IMyMotorStator;
-                        if (r.CustomData.Contains("main")) this.main = i;
-                        this.obj.Add(new RotorHandler(r, min, max));
+                        MyIni ini = GetRotorIni(r);
+                        if (ini != null && ini.Get("Rotor", "main").ToBoolean(false)) this.main = i;
+                        this.obj.Add(new RotorHandler(r, min, max, ini));
                     }
                     this.v = this.obj[this.main].v;
                 }
                 else
                 {
-                    this.obj.Add(new RotorHandler(temp, min, max));
+                    this.obj.Add(new RotorHandler(temp, min, max, GetRotorIni(temp)));
                     this.v = this.obj[0].v;
                 }
                 L.Print("'" + this.name + "' a='" + this.a + "'");
@@ -143,28 +156,29 @@ namespace IngameScript
             public readonly float min;
             public int shift = 0;
             //private Random rnd = new Random();
-            public RotorHandler(IMyMotorStator r, float min = -361, float max = 361)
+            public RotorHandler(IMyMotorStator r, float min = -361, float max = 361, MyIni ini = null)
             {
                 this.obj = r;
-                this.reverse = r.CustomData.ToLower().Contains("rev");
-                filter f = new filter(r.CustomData);
-                f.Add("shift", @"(shift)(?:\s*)(-?\d+)");
-                List<String> res = f.Match("shift");
-                if (res.Count >= 2)
+                this.reverse = ini != null && ini.Get("Rotor", "reverse").ToBoolean(false);
+                if (ini != null)
                 {
-                    this.shift = int.Parse(res[2]);
+                    string shiftText = ini.Get("Rotor", "shift").ToString().Trim();
+                    if (!string.IsNullOrEmpty(shiftText) && !int.TryParse(shiftText, out this.shift))
+                    {
+                        L.Error("Invalid Rotor shift on '" + r.CustomName + "': " + shiftText);
+                    }
                 }
                 if (this.reverse)
                 {
-                    this.obj.SetValue<float>("UpperLimit", -min);
-                    this.obj.SetValue<float>("LowerLimit", -max);
+                    this.obj.UpperLimitDeg = -min;
+                    this.obj.LowerLimitDeg = -max;
                     this.min = -max;
                     this.max = -min;
                 }
                 else
                 {
-                    this.obj.SetValue<float>("UpperLimit", max);
-                    this.obj.SetValue<float>("LowerLimit", min);
+                    this.obj.UpperLimitDeg = max;
+                    this.obj.LowerLimitDeg = min;
                     this.min = min;
                     this.max = max;
                 }
@@ -188,6 +202,12 @@ namespace IngameScript
             }
             // angle 0-> 360
             //**************************************************************go ***********************************
+            /**
+            * Calculate the error between two angles, taking into account the circular nature of angles.
+            * @param a The current angle in degrees.
+            * @param t The target angle in degrees.
+            * @return The smallest difference between the two angles, in degrees.
+            */
             private float error(float a, float t)
             {
                 while (a < 0)
@@ -244,25 +264,25 @@ namespace IngameScript
                 if (e > 0)
                 {
                     //this.obj.Enabled=false;
-                    this.obj.SetValue<float>("LowerLimit", -361);
-                    this.obj.SetValue<float>("UpperLimit", angle);
+                    this.obj.LowerLimitDeg = -361;
+                    this.obj.UpperLimitDeg = angle;
                     this.obj.TargetVelocityRPM = v;
                     this.obj.Enabled = true;
                 }
                 if (e < 0)
                 {
                     //this.obj.Enabled=false;
-                    this.obj.SetValue<float>("UpperLimit", 361);
+                    this.obj.UpperLimitDeg = 361;
                     if (angle > 180) angle -= 360;
-                    this.obj.SetValue<float>("LowerLimit", angle);
+                    this.obj.LowerLimitDeg = angle;
                     this.obj.Enabled = true;
                     this.obj.TargetVelocityRPM = -v;
                 }
                 if (e == 0)
                 {
                     this.off();
-                    this.obj.SetValue<float>("UpperLimit", this.max);
-                    this.obj.SetValue<float>("LowerLimit", this.min);
+                    this.obj.UpperLimitDeg = this.max;
+                    this.obj.LowerLimitDeg = this.min;
                 }
                 return e == 0;
             }
