@@ -34,7 +34,15 @@ namespace IngameScript
                 {
                     _v = value;
                     for (int i = 0; i < this.obj.Count; i++)
+                    {
                         this.obj[i].v = value;
+                        for (int parallelIndex = 0;
+                            parallelIndex < this.obj[i].PistonParallel.Count;
+                            parallelIndex++)
+                        {
+                            this.obj[i].PistonParallel[parallelIndex].v = value;
+                        }
+                    }
                 }
             }
             public float x
