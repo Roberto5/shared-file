@@ -64,6 +64,18 @@ testuale libero non viene più interpretato.
 | `LockRotorAfterMovement` | Se letto, restituisce l'impostazione del rotore principale; se assegnato, imposta il valore su tutti i rotori gestiti. Predefinito: `false`, salvo override nei Custom Data. |
 | `debugMode` | Campo statico disponibile per la modalità debug. |
 
+### `RotorHandler.angle` (interno)
+
+È la lettura dell'angolo fisico del rotore convertita da radianti a gradi,
+arrotondata all'intero più vicino, corretta con `shift` e normalizzata
+nell'intervallo `0`–`359`. Non applica l'inversione (`reverse`): questa viene
+applicata dalla proprietà logica `Rotor.a`.
+
+La proprietà appartiene all'handler interno del rotore e non è esposta come
+API pubblica. `RotorHandler.go()` la usa per calcolare l'errore angolare e
+decidere il movimento; per leggere l'angolo del rotore principale dall'esterno
+si usa `Rotor.a`.
+
 ## Metodi
 
 ### `on(float velocity)` e `on()`
