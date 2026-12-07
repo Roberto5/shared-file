@@ -86,6 +86,10 @@ namespace IngameScript
                     }
                 }
             }
+            public void clear()
+            {
+                this.message.Clear();
+            }
             public void Print()
             {
                 string prefix = "";
