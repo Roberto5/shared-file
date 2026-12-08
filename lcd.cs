@@ -155,7 +155,7 @@ namespace IngameScript
              *               sostituisce il buffer (valore predefinito).
              * @exception ArgumentNullException Se text e' null.
              */
-            public void Write(string text, bool append = false)
+            public void Write(string text, bool append = true)
             {
                 if (text == null) throw new ArgumentNullException("text");
                 string nextContent = append ? this.content + text : text;
