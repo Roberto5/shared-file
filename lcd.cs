@@ -4,6 +4,7 @@ using Sandbox.ModAPI.Ingame;
 using Sandbox.ModAPI.Interfaces;
 using SpaceEngineers.Game.ModAPI.Ingame;
 using System;
+using System.CodeDom;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -85,6 +86,8 @@ namespace IngameScript
      */
     public partial class Program : MyGridProgram
     {
+        public static string[] blinkchar= new string[] {"|","/","-","\\","|","/","-","\\"};
+        public static int blinkStep=0;
         public class LCDHandler
         {
             private readonly List<LCDDisplay> displays = new List<LCDDisplay>();
@@ -151,7 +154,6 @@ namespace IngameScript
             public void Write(string text, bool append = false)
             {
                 if (text == null) throw new ArgumentNullException("text");
-
                 string nextContent = append ? this.content + text : text;
                 if (nextContent != this.content)
                 {
@@ -265,6 +267,11 @@ namespace IngameScript
 
             private static void RenderDisplay(LCDDisplay display, string left, string right)
             {
+                if (display.Settings.blink)
+                {
+                    left= blinkchar[blinkStep]+"\n"+left;
+                    blinkStep = (blinkStep + 1) % blinkchar.Length;
+                }
                 if (!display.Settings.Scrolling)
                 {
                     if (right == null)
@@ -539,6 +546,7 @@ namespace IngameScript
                 public string Mode = "mirror";
                 public int Columns = 1;
                 public bool Scrolling = false;
+                public bool blink=false;
             }
 
             private class LCDDisplay
