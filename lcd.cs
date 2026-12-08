@@ -37,30 +37,41 @@ namespace IngameScript
      * [LCD]
      * mode=mirror
      * columns=1
+     * number=1
      * scrolling=false
      * blink=true
      *
      * mode accetta:
      * - mirror: ogni schermo riceve l'intero testo (valore predefinito).
-     * - split: il testo viene diviso tra gli schermi configurati in split.
-     *   L'ordine crescente usa le coordinate di griglia X, poi Y, poi Z; in caso
-     *   di parita' vengono confrontati nome del blocco e indice della superficie.
+     * - split: il testo riempie gli schermi configurati in split in sequenza.
+     *   number e' un intero facoltativo: i valori minori vengono prima e gli
+     *   schermi senza numero seguono quelli numerati. I numeri duplicati e gli
+     *   schermi senza numero usano l'ordine per coordinate X, Y, Z, nome del
+     *   blocco e indice superficie.
      *
      * columns accetta 1 o 2 (valore predefinito 1). Con columns=2, il contenuto
      * assegnato a quella superficie viene diviso in due porzioni e mostrato in
      * colonne affiancate; le righe vengono adattate alla larghezza disponibile.
-     * scrolling accetta true o false (predefinito false). Se true, le righe che
-     * eccedono l'altezza della superficie scorrono verso l'alto quando il main
-     * chiama Update(elapsedSeconds); se false, le righe in eccesso sono nascoste.
+     * L'overflow passa al pannello split successivo secondo l'ordine indicato.
+     * Se l'ultimo pannello ha scrolling=true, il testo che non entra scorre
+     * verso l'alto quando il main chiama Update(elapsedSeconds); se false,
+     * il testo oltre la capacita' complessiva e' nascosto. scrolling accetta
+     * true o false (predefinito false).
      * blink accetta true o false (predefinito false); se true, antepone al testo
      * il carattere corrente della sequenza blinkchar.
-     * In modalita' split ciascuna colonna conta come una porzione distinta del
-     * testo. Gli schermi in mirror continuano a ricevere tutto il testo anche
-     * quando altri schermi sono configurati in split.
+     * In modalita' split ogni schermo mostra il testo che entra nella sua
+     * superficie; con columns=2, entrambe le colonne sono riempite prima di
+     * passare allo schermo successivo. Gli schermi in mirror continuano a
+     * ricevere tutto il testo anche quando altri schermi sono in split.
      *
      * Esempio: configurazione comune passata al costruttore.
      * string config = "[LCD]\nmode=split\ncolumns=1";
      * LCDHandler handler = new LCDHandler("[Status]", config);
+     *
+     * Il numero d'ordine si imposta nel Custom Data di ciascun pannello:
+     * [LCD]
+     * mode=split
+     * number=1
      *
      * Esempio di sovrascrittura per chiave: se la configurazione comune usa
      * mode=split e columns=1, un blocco puo' definire solo:
@@ -146,9 +157,8 @@ namespace IngameScript
              * Scrive il testo su tutte le superfici registrate.
              *
              * In modalita' mirror ogni superficie configurata in mirror riceve tutto
-             * il testo. In modalita' split, le superfici split condividono il testo
-             * secondo l'ordine delle coordinate; con due colonne, una superficie
-             * consuma due porzioni.
+             * il testo. In modalita' split, il testo prosegue tra le superfici in
+             * ordine numerico e passa al pannello successivo quando esce dall'area visibile.
              *
              * @param text Testo da aggiungere o con cui sostituire il contenuto.
              * @param append Se true aggiunge text al buffer dell'istanza; se false
@@ -177,11 +187,24 @@ namespace IngameScript
             {
                 if (elapsedSeconds <= 0) return;
 
+                LCDDisplay lastSplitDisplay = null;
+                for (int displayIndex = 0; displayIndex < this.displays.Count; displayIndex++)
+                {
+                    LCDDisplay candidate = this.displays[displayIndex];
+                    if (candidate.Settings.Mode == "split"
+                        && (lastSplitDisplay == null
+                            || CompareSplitDisplays(candidate, lastSplitDisplay) > 0))
+                    {
+                        lastSplitDisplay = candidate;
+                    }
+                }
+
                 bool hasScrollingDisplays = false;
                 for (int displayIndex = 0; displayIndex < this.displays.Count; displayIndex++)
                 {
                     LCDDisplay display = this.displays[displayIndex];
                     if (!display.Settings.Scrolling) continue;
+                    if (display.Settings.Mode == "split" && display != lastSplitDisplay) continue;
 
                     display.ScrollOffset += (float)elapsedSeconds * 30f;
                     hasScrollingDisplays = true;
@@ -240,27 +263,144 @@ namespace IngameScript
 
             private void RenderSplitDisplays()
             {
-                int columnCount = 0;
+                List<LCDDisplay> splitDisplays = new List<LCDDisplay>();
                 for (int displayIndex = 0; displayIndex < this.displays.Count; displayIndex++)
                 {
                     if (this.displays[displayIndex].Settings.Mode == "split")
-                        columnCount += this.displays[displayIndex].Settings.Columns;
+                        splitDisplays.Add(this.displays[displayIndex]);
                 }
-                if (columnCount == 0) return;
+                if (splitDisplays.Count == 0) return;
 
-                List<string> parts = PartitionText(this.content, columnCount);
-                int partIndex = 0;
-                for (int displayIndex = 0; displayIndex < this.displays.Count; displayIndex++)
+                splitDisplays.Sort(CompareSplitDisplays);
+                string remaining = this.content;
+                for (int displayIndex = 0; displayIndex < splitDisplays.Count; displayIndex++)
                 {
-                    LCDDisplay display = this.displays[displayIndex];
-                    if (display.Settings.Mode != "split") continue;
+                    LCDDisplay display = splitDisplays[displayIndex];
+                    bool isLastDisplay = displayIndex == splitDisplays.Count - 1;
 
-                    string left = parts[partIndex++];
                     if (display.Settings.Columns == 1)
-                        RenderDisplay(display, left, null);
+                    {
+                        if (isLastDisplay && display.Settings.Scrolling)
+                        {
+                            RenderDisplay(display, remaining, null);
+                        }
+                        else
+                        {
+                            int lineCapacity = GetVisibleLineCount(display.Surface);
+                            int textCapacity = Math.Max(
+                                0,
+                                lineCapacity - (display.Settings.Blink ? 1 : 0));
+                            string page;
+                            remaining = TakeText(
+                                display.Surface,
+                                remaining,
+                                GetColumnWidth(display.Surface, 1),
+                                textCapacity,
+                                out page);
+                            RenderDisplay(display, page, null);
+                        }
+                    }
                     else
-                        RenderDisplay(display, left, parts[partIndex++]);
+                    {
+                        float columnWidth = GetColumnWidth(display.Surface, 2);
+                        if (isLastDisplay && display.Settings.Scrolling)
+                        {
+                            List<string> columns = PartitionText(remaining, 2);
+                            RenderDisplay(display, columns[0], columns[1]);
+                        }
+                        else
+                        {
+                            int lineCapacity = GetVisibleLineCount(display.Surface);
+                            int leftCapacity = Math.Max(
+                                0,
+                                lineCapacity - (display.Settings.Blink ? 1 : 0));
+                            string page;
+                            remaining = TakeText(
+                                display.Surface,
+                                remaining,
+                                columnWidth,
+                                leftCapacity + lineCapacity,
+                                out page);
+                            List<string> lines = WrapText(display.Surface, page, columnWidth);
+                            int leftLineCount = Math.Min(leftCapacity, (lines.Count + 1) / 2);
+                            string left = string.Join("\n", lines.Take(leftLineCount).ToArray());
+                            string right = string.Join("\n", lines.Skip(leftLineCount).ToArray());
+                            RenderDisplay(display, left, right);
+                        }
+                    }
                 }
+            }
+
+            private static int GetVisibleLineCount(IMyTextSurface surface)
+            {
+                float padding = surface.TextPadding / 100f;
+                float usableHeight = surface.SurfaceSize.Y * (1f - 2f * padding);
+                float lineHeight = surface.MeasureStringInPixels(
+                    new StringBuilder("M"),
+                    surface.Font,
+                    surface.FontSize).Y * 1.15f;
+                return Math.Max(1, (int)(usableHeight / lineHeight));
+            }
+
+            private static float GetColumnWidth(IMyTextSurface surface, int columnCount)
+            {
+                float padding = surface.TextPadding / 100f;
+                float usableWidth = surface.SurfaceSize.X * (1f - 2f * padding);
+                return usableWidth / columnCount;
+            }
+
+            private static string TakeText(
+                IMyTextSurface surface,
+                string text,
+                float maxWidth,
+                int maxLines,
+                out string remaining)
+            {
+                string normalized = text.Replace("\r", "");
+                if (normalized.Length == 0 || maxLines <= 0)
+                {
+                    remaining = normalized;
+                    return "";
+                }
+
+                int lineCount = 0;
+                StringBuilder currentLine = new StringBuilder();
+                for (int charIndex = 0; charIndex < normalized.Length; charIndex++)
+                {
+                    char next = normalized[charIndex];
+                    if (next == '\n')
+                    {
+                        lineCount++;
+                        currentLine.Clear();
+                        if (lineCount >= maxLines && charIndex + 1 < normalized.Length)
+                        {
+                            remaining = normalized.Substring(charIndex + 1);
+                            return normalized.Substring(0, charIndex);
+                        }
+                        continue;
+                    }
+
+                    currentLine.Append(next);
+                    if (currentLine.Length > 1
+                        && surface.MeasureStringInPixels(
+                            currentLine,
+                            surface.Font,
+                            surface.FontSize).X > maxWidth)
+                    {
+                        currentLine.Length--;
+                        lineCount++;
+                        if (lineCount >= maxLines)
+                        {
+                            remaining = normalized.Substring(charIndex);
+                            return normalized.Substring(0, charIndex);
+                        }
+                        currentLine.Clear();
+                        currentLine.Append(next);
+                    }
+                }
+
+                remaining = "";
+                return normalized;
             }
 
             private static void WriteText(IMyTextSurface surface, string text)
@@ -487,6 +627,21 @@ namespace IngameScript
                     : left.SurfaceIndex.CompareTo(right.SurfaceIndex);
             }
 
+            private static int CompareSplitDisplays(LCDDisplay left, LCDDisplay right)
+            {
+                if (left.Settings.HasNumber && right.Settings.HasNumber)
+                {
+                    int comparison = left.Settings.Number.CompareTo(right.Settings.Number);
+                    if (comparison != 0) return comparison;
+                }
+                else if (left.Settings.HasNumber != right.Settings.HasNumber)
+                {
+                    return left.Settings.HasNumber ? -1 : 1;
+                }
+
+                return CompareDisplays(left, right);
+            }
+
             private static MyIni ParseCustomData(string customData, string source)
             {
                 if (string.IsNullOrWhiteSpace(customData)) return null;
@@ -525,6 +680,17 @@ namespace IngameScript
                     settings.Columns = columnCount;
                 }
 
+                string number = GetSetting(defaults, overrides, "number");
+                if (!string.IsNullOrEmpty(number))
+                {
+                    int displayNumber;
+                    if (!int.TryParse(number.Trim(), out displayNumber))
+                        throw new FormatException("Invalid LCD number on '" + source
+                            + "': expected an integer.");
+                    settings.Number = displayNumber;
+                    settings.HasNumber = true;
+                }
+
                 string scrolling = GetSetting(defaults, overrides, "scrolling");
                 if (!string.IsNullOrEmpty(scrolling))
                 {
@@ -559,6 +725,8 @@ namespace IngameScript
             {
                 public string Mode = "mirror";
                 public int Columns = 1;
+                public int Number;
+                public bool HasNumber;
                 public bool Scrolling = false;
                 public bool Blink = false;
             }
