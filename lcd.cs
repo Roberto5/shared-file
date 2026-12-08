@@ -37,7 +37,8 @@ namespace IngameScript
      * [LCD]
      * mode=mirror
      * columns=1
-    * scrolling=false
+     * scrolling=false
+     * blink=true
      *
      * mode accetta:
      * - mirror: ogni schermo riceve l'intero testo (valore predefinito).
@@ -48,9 +49,11 @@ namespace IngameScript
      * columns accetta 1 o 2 (valore predefinito 1). Con columns=2, il contenuto
      * assegnato a quella superficie viene diviso in due porzioni e mostrato in
      * colonne affiancate; le righe vengono adattate alla larghezza disponibile.
-    * scrolling accetta true o false (predefinito false). Se true, le righe che
-    * eccedono l'altezza della superficie scorrono verso l'alto quando il main
-    * chiama Update(elapsedSeconds); se false, le righe in eccesso sono nascoste.
+     * scrolling accetta true o false (predefinito false). Se true, le righe che
+     * eccedono l'altezza della superficie scorrono verso l'alto quando il main
+     * chiama Update(elapsedSeconds); se false, le righe in eccesso sono nascoste.
+     * blink accetta true o false (predefinito false); se true, antepone al testo
+     * il carattere corrente della sequenza blinkchar.
      * In modalita' split ciascuna colonna conta come una porzione distinta del
      * testo. Gli schermi in mirror continuano a ricevere tutto il testo anche
      * quando altri schermi sono configurati in split.
@@ -74,8 +77,8 @@ namespace IngameScript
      * le superfici; append=false (predefinito) sostituisce quel buffer. L'opzione
      * a due colonne usa sprite e imposta la superficie in modalita' SCRIPT; una
      * singola colonna usa WriteText e la modalita' TEXT_AND_IMAGE.
-    * Per animare gli schermi scrolling, chiamare handler.Update(Runtime.TimeSinceLastRun.TotalSeconds)
-    * dal main a ogni esecuzione.
+     * Per animare gli schermi scrolling, chiamare
+     * handler.Update(Runtime.TimeSinceLastRun.TotalSeconds) dal main a ogni esecuzione.
      *
      * Custom Data INI non valido o valori mode/columns non supportati vengono
      * segnalati: un errore nella configurazione comune interrompe la costruzione,
@@ -86,8 +89,9 @@ namespace IngameScript
      */
     public partial class Program : MyGridProgram
     {
-        public static string[] blinkchar= new string[] {"|","/","-","\\","|","/","-","\\"};
-        public static int blinkStep=0;
+        public static string[] blinkchar = new string[] { "|", "/", "-", "\\", "|", "/", "-", "\\" };
+        public static int blinkStep = 0;
+        public const int blinkMultiplier=2;
         public class LCDHandler
         {
             private readonly List<LCDDisplay> displays = new List<LCDDisplay>();
@@ -267,10 +271,11 @@ namespace IngameScript
 
             private static void RenderDisplay(LCDDisplay display, string left, string right)
             {
-                if (display.Settings.blink)
+                if (display.Settings.Blink)
                 {
-                    left= blinkchar[blinkStep]+"\n"+left;
-                    blinkStep = (blinkStep + 1) % blinkchar.Length;
+                    int step=(int)blinkStep/blinkMultiplier;
+                    left = blinkchar[step] + "\n" + left;
+                    blinkStep = (blinkStep + 1) % (blinkchar.Length*blinkMultiplier);
                 }
                 if (!display.Settings.Scrolling)
                 {
@@ -529,6 +534,15 @@ namespace IngameScript
                             + "': expected 'true' or 'false'.");
                     settings.Scrolling = enabled;
                 }
+                string blink = GetSetting(defaults, overrides, "blink");
+                if (!string.IsNullOrEmpty(blink))
+                {
+                    bool enabled;
+                    if (!bool.TryParse(blink.Trim(), out enabled))
+                        throw new FormatException("Invalid LCD blink on '" + source
+                            + "': expected 'true' or 'false'.");
+                    settings.Blink = enabled;
+                }
                 return settings;
             }
 
@@ -546,7 +560,7 @@ namespace IngameScript
                 public string Mode = "mirror";
                 public int Columns = 1;
                 public bool Scrolling = false;
-                public bool blink=false;
+                public bool Blink = false;
             }
 
             private class LCDDisplay
