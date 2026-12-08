@@ -38,20 +38,21 @@ namespace IngameScript
      * mode=mirror
      * columns=1
      * number=1
+     * surface=1 ; indice zero-based, per selezionare la seconda superficie
      * scrolling=false
      * blink=true
      *
      * mode accetta:
      * - mirror: ogni schermo riceve l'intero testo (valore predefinito).
      * - split: il testo riempie gli schermi configurati in split in sequenza.
-     *   number e' un intero facoltativo: i valori minori vengono prima e gli
-     *   schermi senza numero seguono quelli numerati. I numeri duplicati e gli
-     *   schermi senza numero usano l'ordine per coordinate X, Y, Z, nome del
-     *   blocco e indice superficie.
+     *   gli schermi vengono riempiti in ordine usando `number` come riferimento
+     * surface indica l'indice zero-based della superficie da usare in blocchi
+     * multi schermo; se non specificato vengono usate tutte le superfici.
      *
-     * columns accetta 1 o 2 (valore predefinito 1). Con columns=2, il contenuto
+     * -columns accetta 1 o 2 (valore predefinito 1). Con columns=2, il contenuto
      * assegnato a quella superficie viene diviso in due porzioni e mostrato in
      * colonne affiancate; le righe vengono adattate alla larghezza disponibile.
+     * 
      * L'overflow passa al pannello split successivo secondo l'ordine indicato.
      * Se l'ultimo pannello ha scrolling=true, il testo che non entra scorre
      * verso l'alto quando il main chiama Update(elapsedSeconds); se false,
@@ -59,33 +60,13 @@ namespace IngameScript
      * true o false (predefinito false).
      * blink accetta true o false (predefinito false); se true, antepone al testo
      * il carattere corrente della sequenza blinkchar.
-     * In modalita' split ogni schermo mostra il testo che entra nella sua
-     * superficie; con columns=2, entrambe le colonne sono riempite prima di
-     * passare allo schermo successivo. Gli schermi in mirror continuano a
-     * ricevere tutto il testo anche quando altri schermi sono in split.
-     *
-     * Esempio: configurazione comune passata al costruttore.
-     * string config = "[LCD]\nmode=split\ncolumns=1";
-     * LCDHandler handler = new LCDHandler("[Status]", config);
-     *
-     * Il numero d'ordine si imposta nel Custom Data di ciascun pannello:
-     * [LCD]
-     * mode=split
-     * number=1
-     *
-     * Esempio di sovrascrittura per chiave: se la configurazione comune usa
-     * mode=split e columns=1, un blocco puo' definire solo:
-     * [LCD]
-     * columns=2
-     * Quel blocco resta in split, ma le sue due colonne ricevono porzioni distinte.
+     * 
      *
      * Scrittura
      * ---------
-     * handler.Write("Pronto");       // sostituisce il contenuto e aggiorna gli LCD
-     * handler.Write("\nIn attesa", true); // aggiunge al contenuto precedente
-     *
-     * append=true aggiunge il testo al buffer mantenuto dall'istanza e ridisegna
-     * le superfici; append=false (predefinito) sostituisce quel buffer. L'opzione
+     * handler.Write("Pronto");       // aggiunge il contenuto e aggiorna gli LCD
+     * handler.Write("\nIn attesa", true); // sostituisce al contenuto precedente
+     * L'opzione
      * a due colonne usa sprite e imposta la superficie in modalita' SCRIPT; una
      * singola colonna usa WriteText e la modalita' TEXT_AND_IMAGE.
      * Per animare gli schermi scrolling, chiamare
@@ -107,6 +88,7 @@ namespace IngameScript
         {
             private readonly List<LCDDisplay> displays = new List<LCDDisplay>();
             private string content = "";
+
             /**
              * Inizializza il gestore e individua le superfici da aggiornare.
              * Esempio: new LCDHandler("[Status]", "[LCD]\nmode=mirror\ncolumns=1")
@@ -136,10 +118,9 @@ namespace IngameScript
                 for (int blockIndex = 0; blockIndex < blocks.Count; blockIndex++)
                 {
                     IMyTerminalBlock block = blocks[blockIndex];
-                    MyIni blockIni;
                     try
                     {
-                        blockIni = ParseCustomData(block.CustomData, block.CustomName);
+                        MyIni blockIni = ParseCustomData(block.CustomData, block.CustomName);
                         LCDSettings settings = ReadSettings(defaults, blockIni, block.CustomName);
                         AddBlockDisplays(block, settings);
                     }
@@ -153,6 +134,7 @@ namespace IngameScript
                 if (this.displays.Count == 0)
                     L.Error("No text surfaces found for LCD search '" + search + "'.");
             }
+
             /**
              * Scrive il testo su tutte le superfici registrate.
              *
@@ -220,13 +202,29 @@ namespace IngameScript
                 IMyTextSurfaceProvider provider = block as IMyTextSurfaceProvider;
                 if (provider != null)
                 {
-                    for (int surfaceIndex = 0; surfaceIndex < provider.SurfaceCount; surfaceIndex++)
+                    if (settings.HasSurface)
                     {
+                        if (settings.SurfaceIndex >= provider.SurfaceCount)
+                        {
+                            throw new FormatException("Invalid LCD surface on '" + block.CustomName
+                                + "': index " + settings.SurfaceIndex + " is outside the available surfaces.");
+                        }
                         this.displays.Add(new LCDDisplay(
                             block,
-                            provider.GetSurface(surfaceIndex),
-                            surfaceIndex,
+                            provider.GetSurface(settings.SurfaceIndex),
+                            settings.SurfaceIndex,
                             settings));
+                    }
+                    else
+                    {
+                        for (int surfaceIndex = 0; surfaceIndex < provider.SurfaceCount; surfaceIndex++)
+                        {
+                            this.displays.Add(new LCDDisplay(
+                                block,
+                                provider.GetSurface(surfaceIndex),
+                                surfaceIndex,
+                                settings));
+                        }
                     }
                     return;
                 }
@@ -234,12 +232,18 @@ namespace IngameScript
                 IMyTextSurface surface = block as IMyTextSurface;
                 if (surface != null)
                 {
+                    if (settings.HasSurface && settings.SurfaceIndex != 0)
+                    {
+                        throw new FormatException("Invalid LCD surface on '" + block.CustomName
+                            + "': a single-surface block only supports index 0.");
+                    }
                     this.displays.Add(new LCDDisplay(block, surface, 0, settings));
                     return;
                 }
 
                 L.Error("Block '" + block.CustomName + "' does not provide a text surface.");
             }
+
             /**
              * Aggiorna solo le superfici configurate in mirror; quelle in split
              * vengono aggiornate separatamente da RenderSplitDisplays.
@@ -322,7 +326,7 @@ namespace IngameScript
                                 leftCapacity + lineCapacity,
                                 out page);
                             List<string> lines = WrapText(display.Surface, page, columnWidth);
-                            int leftLineCount = Math.Min(leftCapacity, (lines.Count + 1) / 2);
+                            int leftLineCount = Math.Min(leftCapacity, lines.Count);
                             string left = string.Join("\n", lines.Take(leftLineCount).ToArray());
                             string right = string.Join("\n", lines.Skip(leftLineCount).ToArray());
                             RenderDisplay(display, left, right);
@@ -413,9 +417,9 @@ namespace IngameScript
             {
                 if (display.Settings.Blink)
                 {
-                    int step=(int)blinkStep/blinkMultiplier;
+                    int step = (int)blinkStep / blinkMultiplier;
                     left = blinkchar[step] + "\n" + left;
-                    blinkStep = (blinkStep + 1) % (blinkchar.Length*blinkMultiplier);
+                    blinkStep = (blinkStep + 1) % (blinkchar.Length * blinkMultiplier);
                 }
                 if (!display.Settings.Scrolling)
                 {
@@ -432,7 +436,6 @@ namespace IngameScript
             private static void RenderColumns(IMyTextSurface surface, string left, string right)
             {
                 surface.ContentType = ContentType.SCRIPT;
-
                 Vector2 textureSize = surface.TextureSize;
                 Vector2 surfaceSize = surface.SurfaceSize;
                 float padding = surface.TextPadding / 100f;
@@ -680,6 +683,19 @@ namespace IngameScript
                     settings.Columns = columnCount;
                 }
 
+                string surface = GetSetting(defaults, overrides, "surface");
+                if (!string.IsNullOrEmpty(surface))
+                {
+                    int surfaceIndex;
+                    if (!int.TryParse(surface.Trim(), out surfaceIndex) || surfaceIndex < 0)
+                    {
+                        throw new FormatException("Invalid LCD surface on '" + source
+                            + "': expected a non-negative, zero-based index.");
+                    }
+                    settings.SurfaceIndex = surfaceIndex;
+                    settings.HasSurface = true;
+                }
+
                 string number = GetSetting(defaults, overrides, "number");
                 if (!string.IsNullOrEmpty(number))
                 {
@@ -725,6 +741,8 @@ namespace IngameScript
             {
                 public string Mode = "mirror";
                 public int Columns = 1;
+                public int SurfaceIndex;
+                public bool HasSurface;
                 public int Number;
                 public bool HasNumber;
                 public bool Scrolling = false;
