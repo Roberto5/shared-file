@@ -1,7 +1,23 @@
 // <mdk sortorder="99" />
+using Sandbox.Game.EntityComponents;
 using Sandbox.ModAPI.Ingame;
+using Sandbox.ModAPI.Interfaces;
+using SpaceEngineers.Game.ModAPI.Ingame;
+using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Text;
+using VRage;
+using VRage.Collections;
+using VRage.Game;
+using VRage.Game.Components;
+using VRage.Game.GUI.TextPanel;
+using VRage.Game.ModAPI.Ingame;
 using VRage.Game.ModAPI.Ingame.Utilities;
+using VRage.Game.ObjectBuilders.Definitions;
+using VRageMath;
 
 namespace IngameScript
 {
@@ -81,6 +97,56 @@ namespace IngameScript
             List<IMyTerminalBlock> blocks = new List<IMyTerminalBlock>();
             if (gridId != 0) MyGTS.GetBlocksOfType(blocks, block => block.CubeGrid.EntityId == gridId);
             return blocks;
+        }
+
+        // Aggiungere una variabile di classe per il dizionario
+        private Dictionary<MyItemType, item> cargoMap = new Dictionary<MyItemType, item>();
+
+        public void scanCargo()
+        {
+            cargoItems.Clear();
+            cargoMap.Clear();
+
+            List<IMyTerminalBlock> blocks = new List<IMyTerminalBlock>();
+            MyGTS.GetBlocks(blocks);
+
+            // Riutilizziamo la stessa lista per evitare allocazioni ripetute
+            List<MyInventoryItem> inventoryItems = new List<MyInventoryItem>();
+
+            foreach (var block in blocks)
+            {
+                int inventoryCount = block.InventoryCount;
+                // controllo se ha inventario
+                if (inventoryCount <= 0) continue;
+                
+                for (int i = 0; i < inventoryCount; i++)
+                {
+                    var inventory = block.GetInventory(i);
+                    // controllo se ci sono oggetti nel inventario
+                    if (inventory == null) continue;
+
+                    inventoryItems.Clear();
+                    inventory.GetItems(inventoryItems);
+
+                    foreach (var invItem in inventoryItems)
+                    {
+                        // Filtro componenti
+                        if (invItem.Type.TypeId != "MyObjectBuilder_Component") continue;
+                        item existingItem=null;
+                        //controllo se ci sono già presenti gli stessi oggetti
+                        if (cargoMap.TryGetValue(invItem.Type, out existingItem))
+                        {// aggiungo la quantità agli oggetti esistenti
+                            existingItem.Amount += invItem.Amount;
+                        }
+                        else
+                        {// aggiungo il nuovo oggetto
+                            var newItem = new item(invItem.Type, invItem.Amount);
+                            cargoMap.Add(invItem.Type, newItem);
+                            cargoItems.Add(newItem);
+                        }
+                    }
+                }
+            }
         }
     }
 }
