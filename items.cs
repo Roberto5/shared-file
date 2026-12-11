@@ -33,6 +33,99 @@ namespace IngameScript
                 Type = type;
                 Amount = amount;
             }
+            static public item Make(string type, MyFixedPoint amount)
+            {
+                if (type != null && type.IndexOf('/') >= 0)
+                    return new item(MyItemType.Parse(type), amount);
+
+                return MakeFromSubtype(type, amount);
+            }
+            static public item MakeFromSubtype(string subtype, MyFixedPoint amount)
+            {
+                if (string.IsNullOrWhiteSpace(subtype))
+                    throw new ArgumentException("Item subtype cannot be empty.", nameof(subtype));
+
+                subtype = subtype.Trim();
+                string normalized = subtype.ToLowerInvariant();
+
+                if (normalized.EndsWith("ammo", StringComparison.Ordinal)
+                    && subtype.Length > "Ammo".Length)
+                    return new item(MyItemType.MakeAmmo(subtype), amount);
+
+                switch (normalized)
+                {
+                    case "steelplate":
+                    case "construction":
+                    case "interiorplate":
+                    case "girder":
+                    case "smalltube":
+                    case "largetube":
+                    case "motor":
+                    case "display":
+                    case "bulletproofglass":
+                    case "computer":
+                    case "reactor":
+                    case "thrust":
+                    case "gravitygenerator":
+                    case "medical":
+                    case "radiocommunication":
+                    case "detector":
+                    case "explosives":
+                    case "solarcell":
+                    case "powercell":
+                    case "superconductor":
+                    case "canvas":
+                        return new item(MyItemType.MakeComponent(subtype), amount);
+
+                    case "nato_25x184mm":
+                    case "nato_5p56x45mm":
+                    case "missile200mm":
+                    case "autocannonclip":
+                        return new item(MyItemType.MakeAmmo(subtype), amount);
+
+                    case "handdrill":
+                    case "handdrill2":
+                    case "handdrill3":
+                    case "handdrill4":
+                    case "anglegrinder":
+                    case "anglegrinder2":
+                    case "anglegrinder3":
+                    case "anglegrinder4":
+                    case "welder":
+                    case "welder2":
+                    case "welder3":
+                    case "welder4":
+                    case "automaticrifle":
+                    case "semiautopistol":
+                    case "fullautopistol":
+                    case "elitepistol":
+                    case "rapidfireautomaticrifle":
+                    case "preciseautomaticrifle":
+                    case "ultimateautomaticrifle":
+                    case "basichandheldlauncher":
+                    case "advancedhandheldlauncher":
+                    case "elitehandheldlauncher":
+                        return new item(MyItemType.MakeTool(subtype), amount);
+                }
+
+                if (normalized.EndsWith("ingot", StringComparison.Ordinal)
+                    && subtype.Length > "Ingot".Length)
+                    return new item(
+                        MyItemType.MakeIngot(subtype.Substring(0, subtype.Length - "Ingot".Length)),
+                        amount);
+
+                if (normalized.EndsWith("ore", StringComparison.Ordinal)
+                    && subtype.Length > "Ore".Length)
+                    return new item(
+                        MyItemType.MakeOre(subtype.Substring(0, subtype.Length - "Ore".Length)),
+                        amount);
+
+                throw new ArgumentException(
+                    "Cannot infer the item category from subtype '" + subtype
+                    + "'. Use a known component, ammo, or tool/weapon name, an Ingot/Ore suffix, "
+                    + "or Make with a full TypeId/SubtypeId.",
+                    nameof(subtype));
+            }
             public override string ToString()
             {
                 return $"{Type.SubtypeId} : {Amount}";
