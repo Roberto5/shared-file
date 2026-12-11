@@ -14,6 +14,7 @@ using VRage.Collections;
 using VRage.Game;
 using VRage.Game.Components;
 using VRage.Game.GUI.TextPanel;
+using VRage.Game.ModAPI;
 using VRage.Game.ModAPI.Ingame;
 using VRage.Game.ModAPI.Ingame.Utilities;
 using VRage.Game.ObjectBuilders.Definitions;
@@ -88,6 +89,19 @@ namespace IngameScript
             return blocks;
         }
         /**
+        * retrieves a single block with name or a list with group name
+        * @param name the name of the block or group name
+        * @return a list of blocks or null 
+        */
+        static List<IMyTerminalBlock> getBlockOrGroups(string name)
+        {
+            List<IMyTerminalBlock> blocks = new List<IMyTerminalBlock>();
+            IMyTerminalBlock block = MyGTS.GetBlockWithName(name);
+            if (block != null) blocks.Add(block);
+            else blocks=getBlocks(name);
+            return blocks;
+        }
+        /**
             * Retrieves a list of terminal blocks that belong to a specified grid.
             * @param gridId The entity ID of the grid to retrieve blocks from.
             * @return A list of terminal blocks in the specified grid.
@@ -147,6 +161,23 @@ namespace IngameScript
                     }
                 }
             }
+        }
+        /**
+        * verifica se l'input sia contenuto tra parentesi graffe e restutuisce se negato
+        * @param input stringa da controllare
+        * @param output stringa contenente l'input senza le parentesi graffe
+        * @return bool se l'input è negato
+        */
+        public static bool parseBraces(string input, out string output)
+        {
+            bool negated = input.StartsWith("n{");
+            output = "";
+            if ((input.StartsWith("{")||negated)&& input.EndsWith("}"))
+            {
+                int s=negated?0:1;
+                output = input.Substring(1+s, input.Length - 2-s);
+            }
+            return negated;
         }
     }
 }
