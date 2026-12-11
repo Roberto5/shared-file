@@ -60,16 +60,21 @@ namespace IngameScript
             */
         static MyIni getINI(IMyTerminalBlock block)
         {
+            MyIni ini=getINI(block.CustomData);
+            if (ini == null) L.Error("at block '"+block.CustomName+"'");
+            return ini;
+        }
+        static MyIni getINI(string data)
+        {
             MyIni ini = new MyIni();
             MyIniParseResult parseResult;
-            if (!ini.TryParse(block.CustomData, out parseResult))
+            if (!ini.TryParse(data, out parseResult))
             {
-                L.Error("Invalid CustomData on '" + block.CustomName + "': " + parseResult.ToString());
+                L.Error("Invalid data :'" + parseResult.ToString()+"'");
                 return null;
             }
             return ini;
         }
-
         /**
             * Retrieves a list of terminal blocks that belong to a specified block group.
             * @param name The name of the block group to retrieve blocks from.
