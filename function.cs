@@ -179,7 +179,7 @@ namespace IngameScript
             output = "";
             if ((input.StartsWith("{")||negated)&& input.EndsWith("}"))
             {
-                int s=negated?0:1;
+                int s=negated?1:0;
                 output = input.Substring(1+s, input.Length - 2-s);
             }
             return negated;
