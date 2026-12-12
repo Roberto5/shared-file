@@ -184,5 +184,27 @@ namespace IngameScript
             }
             return negated;
         }
+        /**
+        * parsing di una lista csv
+        * @param data stringa da parsing
+        * @param separator separatore di default ','
+        * @return lista di stringhe
+        */
+        public static List<string> ParseCsvList(string data,char separator=',')
+        {
+            List<string> result = new List<string>();
+            if (string.IsNullOrWhiteSpace(data)) return result;
+
+            string[] parts = data.Split(separator);
+            foreach (string part in parts)
+            {
+                string trimmed = part.Trim();
+                if (!string.IsNullOrWhiteSpace(trimmed))
+                {
+                    result.Add(trimmed);
+                }
+            }
+            return result;
+        }
     }
 }
