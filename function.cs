@@ -60,8 +60,8 @@ namespace IngameScript
             */
         static MyIni getINI(IMyTerminalBlock block)
         {
-            MyIni ini=getINI(block.CustomData);
-            if (ini == null) L.Error("at block '"+block.CustomName+"'");
+            MyIni ini = getINI(block?.CustomData);
+            if (ini == null) L.Error("at block '" + block.CustomName + "'");
             return ini;
         }
         static MyIni getINI(string data)
@@ -70,7 +70,7 @@ namespace IngameScript
             MyIniParseResult parseResult;
             if (!ini.TryParse(data, out parseResult))
             {
-                L.Error("Invalid data :'" + parseResult.ToString()+"'");
+                L.Error("Invalid data :'" + parseResult.ToString() + "'");
                 return null;
             }
             return ini;
@@ -103,7 +103,7 @@ namespace IngameScript
             List<IMyTerminalBlock> blocks = new List<IMyTerminalBlock>();
             IMyTerminalBlock block = MyGTS.GetBlockWithName(name);
             if (block != null) blocks.Add(block);
-            else blocks=getBlocks(name);
+            else blocks = getBlocks(name);
             return blocks;
         }
         /**
@@ -137,7 +137,7 @@ namespace IngameScript
                 int inventoryCount = block.InventoryCount;
                 // controllo se ha inventario
                 if (inventoryCount <= 0) continue;
-                
+
                 for (int i = 0; i < inventoryCount; i++)
                 {
                     var inventory = block.GetInventory(i);
@@ -151,7 +151,7 @@ namespace IngameScript
                     {
                         // Filtro componenti
                         if (invItem.Type.TypeId != "MyObjectBuilder_Component") continue;
-                        item existingItem=null;
+                        item existingItem = null;
                         //controllo se ci sono già presenti gli stessi oggetti
                         if (cargoMap.TryGetValue(invItem.Type, out existingItem))
                         {// aggiungo la quantità agli oggetti esistenti
@@ -177,10 +177,10 @@ namespace IngameScript
         {
             bool negated = input.StartsWith("n{");
             output = "";
-            if ((input.StartsWith("{")||negated)&& input.EndsWith("}"))
+            if ((input.StartsWith("{") || negated) && input.EndsWith("}"))
             {
-                int s=negated?1:0;
-                output = input.Substring(1+s, input.Length - 2-s);
+                int s = negated ? 1 : 0;
+                output = input.Substring(1 + s, input.Length - 2 - s);
             }
             return negated;
         }
@@ -190,7 +190,7 @@ namespace IngameScript
         * @param separator separatore di default ','
         * @return lista di stringhe
         */
-        public static List<string> ParseCsvList(string data,char separator=',')
+        public static List<string> ParseCsvList(string data, char separator = ',')
         {
             List<string> result = new List<string>();
             if (string.IsNullOrWhiteSpace(data)) return result;

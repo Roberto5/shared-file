@@ -130,6 +130,29 @@ namespace IngameScript
             {
                 return $"{Type.SubtypeId} : {Amount}";
             }
+            public static item operator +(item left, item right)
+            {
+                EnsureSameType(left, right);
+                return new item(left.Type, left.Amount + right.Amount);
+            }
+
+            public static item operator -(item left, item right)
+            {
+                EnsureSameType(left, right);
+                return new item(left.Type, left.Amount - right.Amount);
+            }
+
+            private static void EnsureSameType(item left, item right)
+            {
+                if (left == null)
+                    throw new ArgumentNullException(nameof(left));
+
+                if (right == null)
+                    throw new ArgumentNullException(nameof(right));
+
+                if (left.Type != right.Type)
+                    throw new ArgumentException("Cannot combine items of different types.");
+            }
         }
     }
 }
