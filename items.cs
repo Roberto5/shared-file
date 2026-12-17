@@ -141,7 +141,12 @@ namespace IngameScript
                 EnsureSameType(left, right);
                 return new item(left.Type, left.Amount - right.Amount);
             }
-
+            public override bool Equals(object obj)
+            {
+                if (obj != null || obj is item)
+                    return this.Type.Equals((obj as item).Type);
+                else return false;
+            }
             private static void EnsureSameType(item left, item right)
             {
                 if (left == null)
