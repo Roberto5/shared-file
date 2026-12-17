@@ -153,7 +153,7 @@ namespace IngameScript
                 if (left.Type != right.Type)
                     throw new ArgumentException("Cannot combine items of different types.");
             }
-            public item copy()
+            public item Copy()
             {
                 return new item(this.Type, this.Amount);
             }
